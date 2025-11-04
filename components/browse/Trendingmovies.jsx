@@ -1,0 +1,134 @@
+import React, { useEffect, useState, useCallback, memo } from "react";
+import {
+  View,
+  Text,
+  ScrollView,
+  Dimensions,
+} from "react-native";
+import LottieView from "lottie-react-native";
+import Sectionheading from "../shared/Sectionheading";
+import Moviethumbnail from "../shared/Moviethumbnail";
+import Errorpanelcardview from "../shared/Errorpanelcardview";
+import { useNavigation } from "@react-navigation/native";
+import Movieapi from "../api/Movieapi";
+
+const { width } = Dimensions.get("window");
+
+const Trendingmovies = () => {
+  const navigation = useNavigation();
+
+  const [trendingMoviesList, setTrendingMoviesList] = useState([]);
+  const [isLoadingEffect, setIsLoadingEffect] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(null);
+
+  // ✅ Fetch Trending Movies
+  const fetchTrendingMovies = useCallback(async () => {
+    try {
+      setErrorMessage(null);
+      setIsLoadingEffect(true);
+
+      const res = await Movieapi.get("trendingmovies");
+      const data = res.data;
+
+      if (data.status === "error") throw new Error(data.message);
+
+      const movies = data?.trending_movie_details || [];
+
+      if (movies.length === 0) {
+        setTrendingMoviesList([]);
+      } else {
+        setTrendingMoviesList(movies);
+      }
+    } catch (err) {
+      setErrorMessage({
+        status: "error",
+        message: err.message || "Failed to load trending movies.",
+      });
+    } finally {
+      setIsLoadingEffect(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchTrendingMovies();
+  }, [fetchTrendingMovies]);
+
+  const handleMoviePress = useCallback((movie) => {
+    navigation.navigate('Singlemovie', { uuid: movie.uuid });
+  }, [navigation]);
+
+  return (
+    <View className="relative my-3">
+      {/* ✅ Section heading */}
+      <View className="mx-6 mb-3">
+        <Sectionheading title="Trending Movies" />
+      </View>
+
+      {/* ✅ Loading skeleton */}
+      {isLoadingEffect ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ alignItems: "center", paddingLeft: 24 }}
+        >
+          {[1, 2, 3, 4, 5, 6, 7].map((item) => (
+            <View
+              key={item}
+              className="mr-3 overflow-hidden"
+              style={{ 
+                width: 128,
+                height: 192,
+                borderRadius: 0
+                }}
+            >
+              <LottieView
+                source={require("../../public/assets/skeleton.json")}
+                autoPlay
+                loop
+                style={{ width: "100%", height: "100%" }}
+              />
+            </View>
+          ))}
+        </ScrollView>
+      ) : errorMessage ? (
+        // ✅ Error panel card view
+        <View className="px-6">
+          <Errorpanelcardview
+            errorMessages={errorMessage}
+            retry={fetchTrendingMovies}
+          />
+        </View>
+      ) : trendingMoviesList.length === 0 ? (
+        // ✅ No data found message
+        <View className="flex justify-center items-center w-full bg-[#222] h-[200px] mt-6 rounded-lg mx-6">
+          <Text className="text-lg font-bold text-white">
+            No Trending Movies Found.
+          </Text>
+        </View>
+      ) : (
+        // ✅ Movie thumbnails
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            alignItems: "center",
+            paddingLeft: 24,
+            paddingRight: 16,
+          }}
+        >
+          {trendingMoviesList.map((movie, idx) => (
+            <Moviethumbnail
+              key={`trending-movie-${idx}`}
+              onPress={() => handleMoviePress(movie)}
+              source={movie.main_thumbnail}
+              alt={movie.title}
+              style={{ width: 128, height: 192 }}
+            />
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
+};
+
+export default memo(Trendingmovies);
